@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AuroraCards — Flashcard Study</title>
+<style>
+  :root{
+    --purple-1: #6a1b9a;   /* deep purple */
+    --purple-2: #9c27b0;   /* vivid purple */
+    --lavender:  #f3e5f5;  /* light lavender */
+    --accent: #7c4dff;
+    --muted: #666;
+    --card-bg: #fff;
+    --glass: rgba(255,255,255,0.8);
+  }
+
+  /* animated gradient background */
+  body{
+    margin:0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(120deg, #f3e5f5 0%, #d1c4e9 25%, #e8eaf6 50%, #f3e5f5 75%);
+    background-size: 300% 300%;
+    animation: bg 12s ease infinite;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    min-height:100vh;
+    color: #222;
+    padding: 28px;
+  }
+  @keyframes bg{
+    0%{background-position:0% 50%}
+    50%{background-position:100% 50%}
+    100%{background-position:0% 50%}
+  }
+
+  .app {
+    width:100%;
+    max-width:1100px;
+    display:grid;
+    grid-template-columns: 1fr 380px;
+    gap: 24px;
+    align-items:start;
+  }
+
+  /* left area: main card and controls */
+  .panel {
+    background: linear-gradient(180deg,var(--glass), rgba(255,255,255,0.95));
+    padding:18px;
+    border-radius:14px;
+    box-shadow: 0 10px 30px rgba(22,12,60,0.12);
+    backdrop-filter: blur(6px);
+  }
+
+  header.app-header {
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom:12px;
+  }
+  .logo {
+    width:56px;height:56px;border-radius:10px;
+    background: linear-gradient(135deg,var(--purple-2),var(--accent));
+    display:flex;align-items:center;justify-content:center;
+    color:white;font-weight:700;font-size:18px;box-shadow:0 6px 18px rgba(124,77,255,0.25);
+  }
+  h1 { margin:0; font-size:1.25rem; }
+  p.lead { margin:0; color:var(--muted); font-size:0.92rem; }
+
+  /* flashcard area */
+  .card-stage {
+    display:flex;flex-direction:column;align-items:center;gap:12px;padding: 16px 8px 20px;
+  }
+  .card-wrap {
+    width:100%;
+    max-width:620px;
+    perspective:1200px;
+  }
+  .card {
+    width:100%;
+    min-height:170px;
+    border-radius:12px;
+    background:var(--card-bg);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow: 0 8px 30px rgba(20,12,60,0.08);
+    transform-style:preserve-3d;
+    transition: transform 600ms cubic-bezier(.2,.95,.2,1);
+    cursor:grab;
+    padding:20px;
+    position:relative;
+  }
+  .card.flipped {
+    transform: rotateY(180deg);
+    cursor:grab;
+  }
+  .card-face {
+    position:absolute; inset:0; display:flex;align-items:center;justify-content:center;
+    padding:20px; backface-visibility: hidden; text-align:center;
+  }
+  .card-face.front { font-size:1.15rem; color:#1b0a3a; }
+  .card-face.back { transform:rotateY(180deg); font-size:1.05rem; color:#111; }
+  .small-meta { position:absolute; right:14px; bottom:10px; font-size:0.8rem; color:var(--muted); }
+
+  /* controls */
+  .controls { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
+  .btn {
+    background: linear-gradient(45deg,var(--purple-2),var(--accent));
+    color:white; border:none;padding:10px 12px;border-radius:10px;
+    font-weight:600; cursor:pointer; transition:transform .18s ease, box-shadow .18s;
+    box-shadow: 0 6px 18px rgba(124,77,255,0.14);
+  }
+  .btn:hover{ transform: translateY(-4px) scale(1.02); box-shadow: 0 12px 24px rgba(124,77,255,0.18); }
+  .btn.secondary {
+    background: linear-gradient(45deg, #fff, #f7f7fc);
+    color: var(--purple-1);
+    box-shadow: 0 6px 18px rgba(100,80,120,0.06);
+    border: 1px solid rgba(110,40,160,0.06);
+  }
+
+  /* progress bar */
+  .progress {
+    height:10px; width:100%; background:#eee; border-radius:10px; overflow:hidden;
+    margin-top:10px;
+  }
+  .progress > i { display:block; height:100%; background: linear-gradient(90deg,var(--purple-1),var(--accent)); width:0%; transition: width 600ms ease; }
+
+  /* right sidebar: add/edit/search/list */
+  .sidebar {
+    display:flex;flex-direction:column;gap:16px;
+  }
+  .card-form { padding:12px; border-radius:10px; background:var(--card-bg); box-shadow: 0 8px 20px rgba(20,12,60,0.04); }
+  label{ display:block; font-size:0.85rem; margin-bottom:6px; color:#333; }
+  input[type="text"], textarea, select {
+    width:100%; padding:10px 12px; border-radius:8px; border:1px solid #e6e4ee; font-size:0.95rem;
+    outline:none; box-sizing:border-box; background:#fff;
+  }
+  textarea { min-height:78px; resize:vertical; }
+  .row { display:flex; gap:8px; }
+  .tiny { font-size:0.85rem; color:var(--muted); margin-top:6px; }
+
+  /* list */
+  .list { max-height:240px; overflow:auto; padding:6px; display:flex;flex-direction:column; gap:8px; }
+  .list-item {
+    display:flex;justify-content:space-between;align-items:center; gap:8px;padding:8px;border-radius:8px;
+    border:1px solid #f1edf8;background:linear-gradient(180deg,#fff,#faf8ff);
+  }
+  .list-item .title { font-weight:600; color:#2b0b52; }
+  .list-actions button { margin-left:6px; padding:6px 8px; border-radius:8px; font-size:0.9rem; }
+
+  .tag { background: #f0e7ff; color: #5b2a82; padding:4px 8px;border-radius:8px;font-size:0.78rem; }
+
+  /* responsive */
+  @media (max-width:960px){ .app{ grid-template-columns: 1fr; } .sidebar{ order:2 } .panel{ order:1 } }
+
+  /* status */
+  .status { margin-top:8px; font-weight:600; color: #0b3b3b; min-height:20px; text-align:center; }
+
+  /* tiny helpers */
+  .muted{ color:var(--muted); font-size:0.9rem; }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <header class="app-header">
+        <div class="logo">AC</div>
+        <div>
+          <h1>AuroraCards</h1>
+          <p class="lead">Smart flashcards — flip, memorize, quiz. Built to impress.</p>
+        </div>
+      </header>
+
+      <section class="card-stage">
+        <div class="card-wrap" id="cardWrap">
+          <div class="card" id="flashcard" tabindex="0" aria-live="polite">
+            <div class="card-face front" id="cardFront"></div>
+            <div class="card-face back" id="cardBack"></div>
+            <div class="small-meta" id="cardMeta"></div>
+          </div>
+        </div>
+
+        <div class="controls" aria-hidden="false">
+          <button class="btn secondary" id="prevBtn" title="Previous">◀ Prev</button>
+          <button class="btn" id="flipBtn" title="Flip">Flip</button>
+          <button class="btn secondary" id="nextBtn" title="Next">Next ▶</button>
+
+          <button class="btn" id="shuffleBtn" title="Shuffle">Shuffle 🔀</button>
+          <button class="btn secondary" id="studyBtn" title="Study Mode">Study Mode 📘</button>
+        </div>
+
+        <div style="width:100%; margin-top:6px;">
+          <div class="progress" title="Mastery">
+            <i id="progressFill" style="width:0%"></i>
+          </div>
+          <div class="tiny">Mastery: <span id="masteryPercent">0%</span></div>
+          <div class="status" id="statusMsg"></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="sidebar">
+      <!-- Add / Edit form -->
+      <div class="card-form">
+        <strong>Add / Edit Card</strong>
+        <div style="height:8px"></div>
+        <label>Question</label>
+        <input id="qInput" type="text" placeholder="Enter question (front)" />
+        <label>Answer</label>
+        <textarea id="aInput" placeholder="Enter answer (back)"></textarea>
+        <label>Tag (optional)</label>
+        <input id="tagInput" type="text" placeholder="e.g. Java, Algorithms" />
+        <div style="height:8px"></div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" id="addBtn">Add Card</button>
+          <button class="btn secondary" id="updateBtn">Update</button>
+          <button class="btn secondary" id="clearFormBtn">Clear</button>
+        </div>
+        <div class="tiny muted">Tip: Use tags to group cards (like "Interview", "React").</div>
+      </div>
+
+      <!-- Search & filter -->
+      <div class="card-form">
+        <strong>Search / Filter</strong>
+        <div style="height:8px"></div>
+        <input id="searchInput" type="text" placeholder="Search question or answer..." />
+        <div style="height:8px"></div>
+        <label>Filter by Tag</label>
+        <select id="tagFilter"><option value="">-- All tags --</option></select>
+        <div style="height:8px"></div>
+        <button class="btn" id="applyFilterBtn">Apply</button>
+        <button class="btn secondary" id="clearFilterBtn">Clear</button>
+      </div>
+
+      <!-- list -->
+      <div class="card-form">
+        <strong>Cards</strong>
+        <div class="list" id="cardList" aria-live="polite"></div>
+        <div style="height:8px"></div>
+        <button class="btn" id="exportBtn">Export JSON</button>
+        <button class="btn secondary" id="importBtn">Import JSON</button>
+      </div>
+    </aside>
+  </div>
+
+<script>
+/* ---------- Data & Persistence ---------- */
+const STORAGE_KEY = 'aurora_cards_v1';
+let cards = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || [
+  { q: 'What is a closure in JavaScript?', a: 'A closure is a function that has access to variables from another function’s scope.', tag: 'JS', known: false, id: genId() },
+  { q: 'OOP: What is polymorphism?', a: 'Polymorphism allows objects to be treated as instances of their parent class rather than their actual class.', tag: 'OOP', known: false, id: genId() },
+  { q: 'Define REST', a: 'REST is an architectural style for designing networked applications using HTTP.', tag: 'Web', known: false, id: genId() }
+];
+let currentIndex = 0;
+let inStudyMode = false;
+
+/* ---------- UI references ---------- */
+const flashcard = document.getElementById('flashcard');
+const cardFront = document.getElementById('cardFront');
+const cardBack = document.getElementById('cardBack');
+const cardMeta = document.getElementById('cardMeta');
+const statusMsg = document.getElementById('statusMsg');
+const progressFill = document.getElementById('progressFill');
+const masteryPercent = document.getElementById('masteryPercent');
+
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const flipBtn = document.getElementById('flipBtn');
+const shuffleBtn = document.getElementById('shuffleBtn');
+const studyBtn = document.getElementById('studyBtn');
+
+const qInput = document.getElementById('qInput');
+const aInput = document.getElementById('aInput');
+const tagInput = document.getElementById('tagInput');
+const addBtn = document.getElementById('addBtn');
+const updateBtn = document.getElementById('updateBtn');
+const clearFormBtn = document.getElementById('clearFormBtn');
+
+const searchInput = document.getElementById('searchInput');
+const tagFilter = document.getElementById('tagFilter');
+const applyFilterBtn = document.getElementById('applyFilterBtn');
+const clearFilterBtn = document.getElementById('clearFilterBtn');
+
+const cardList = document.getElementById('cardList');
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+
+/* ---------- Helpers ---------- */
+function genId(){ return 'c_' + Math.random().toString(36).slice(2,9); }
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(cards)); }
+function showStatus(msg, isError=false){
+  statusMsg.textContent = msg;
+  statusMsg.style.color = isError ? '#b00020' : '#0b3b3b';
+  clearTimeout(showStatus._t);
+  showStatus._t = setTimeout(()=> statusMsg.textContent = '', 3000);
+}
+
+/* ---------- Render / UI ---------- */
+function renderCard(idx = currentIndex){
+  if(cards.length === 0){
+    cardFront.textContent = 'No cards — add one!';
+    cardBack.textContent = '';
+    cardMeta.textContent = '';
+    flashcard.classList.remove('flipped');
+    updateProgress();
+    return;
+  }
+  idx = Math.max(0, Math.min(idx, cards.length - 1));
+  currentIndex = idx;
+  const c = cards[currentIndex];
+  cardFront.textContent = c.q;
+  cardBack.textContent = c.a;
+  cardMeta.innerHTML = `<span class="tag">${c.tag || '—'}</span> • ${currentIndex+1}/${cards.length}` + (inStudyMode ? ` • ${c.known ? 'Known' : 'Unknown'}` : '');
+  flashcard.classList.remove('flipped');
+  updateProgress();
+  highlightListItem();
+}
+
+/* progress = percent of known cards */
+function updateProgress(){
+  const known = cards.filter(c => c.known).length;
+  const pct = cards.length ? Math.round((known / cards.length) * 100) : 0;
+  progressFill.style.width = pct + '%';
+  masteryPercent.textContent = pct + '%';
+}
+
+/* list rendering */
+function rebuildList(filtered = cards){
+  cardList.innerHTML = '';
+  if(filtered.length === 0){
+    cardList.innerHTML = '<div class="muted">No cards found.</div>';
+    return;
+  }
+  filtered.forEach((c, idx) => {
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `
+      <div>
+        <div class="title">${escapeHtml(c.q)}</div>
+        <div class="muted">${escapeHtml(c.a)}</div>
+      </div>
+      <div style="display:flex;align-items:center">
+        <div class="tag" title="Tag">${escapeHtml(c.tag || '')}</div>
+        <div class="list-actions">
+          <button class="btn secondary" data-action="edit" data-id="${c.id}">Edit</button>
+          <button class="btn" data-action="goto" data-idx="${cards.indexOf(c)}">Open</button>
+          <button class="btn secondary" data-action="del" data-id="${c.id}">Delete</button>
+        </div>
+      </div>`;
+    cardList.appendChild(div);
+  });
+}
+
+/* highlight current in list */
+function highlightListItem(){
+  const items = cardList.querySelectorAll('.list-item');
+  items.forEach((it, i) => {
+    it.style.outline = (i === currentIndex) ? '2px solid rgba(124,77,255,0.12)' : 'none';
+  });
+}
+
+/* populate tag filter options */
+function populateTags(){
+  const tags = Array.from(new Set(cards.map(c => (c.tag || '').trim()).filter(t => t)));
+  tagFilter.innerHTML = '<option value="">-- All tags --</option>';
+  tags.forEach(t => {
+    const opt = document.createElement('option'); opt.value = t; opt.textContent = t;
+    tagFilter.appendChild(opt);
+  });
+}
+
+/* ---------- Events ---------- */
+
+/* flip */
+flipBtn.addEventListener('click', ()=> flashcard.classList.toggle('flipped'));
+flashcard.addEventListener('click', ()=> flashcard.classList.toggle('flipped'));
+flashcard.addEventListener('keydown', (e)=> { if(e.key === ' ' || e.key === 'Enter') flashcard.classList.toggle('flipped'); });
+
+/* prev/next */
+prevBtn.addEventListener('click', ()=>{
+  if(cards.length === 0) return showStatus('No cards yet', true);
+  currentIndex = (currentIndex - 1 + cards.length) % cards.length;
+  renderCard();
+});
+nextBtn.addEventListener('click', ()=>{
+  if(cards.length === 0) return showStatus('No cards yet', true);
+  currentIndex = (currentIndex + 1) % cards.length;
+  renderCard();
+});
+
+/* shuffle */
+shuffleBtn.addEventListener('click', ()=>{
+  for(let i = cards.length -1; i>0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  save(); renderCard(0); rebuildList(); populateTags(); showStatus('Shuffled!');
+});
+
+/* study mode: mark known/unknown on flip */
+studyBtn.addEventListener('click', ()=>{
+  inStudyMode = !inStudyMode;
+  studyBtn.textContent = inStudyMode ? 'Exit Study ✖' : 'Study Mode 📘';
+  showStatus(inStudyMode ? 'Study mode enabled — flip to mark known/unknown' : 'Study mode disabled');
+  renderCard();
+});
+
+/* clicking back face marks known/unknown in study mode */
+cardBack.addEventListener('click', ()=>{
+  if(!inStudyMode) return;
+  const c = cards[currentIndex];
+  c.known = !c.known;
+  save(); renderCard(); rebuildList();
+  showStatus(c.known ? 'Marked as known ✅' : 'Marked as unknown');
+});
+
+/* add */
+addBtn.addEventListener('click', ()=>{
+  const q = qInput.value.trim(), a = aInput.value.trim(), tag = tagInput.value.trim();
+  if(!q || !a) return showStatus('Question and answer required', true);
+  const newCard = { q, a, tag, known: false, id: genId() };
+  cards.push(newCard);
+  save(); renderCard(cards.length-1); rebuildList(); populateTags();
+  qInput.value=''; aInput.value=''; tagInput.value='';
+  showStatus('Card added ✅');
+});
+
+/* update */
+updateBtn.addEventListener('click', ()=>{
+  if(cards.length === 0) return showStatus('No card to update', true);
+  const q = qInput.value.trim(), a = aInput.value.trim(), tag = tagInput.value.trim();
+  if(!q || !a) return showStatus('Enter question & answer to update', true);
+  const c = cards[currentIndex];
+  c.q = q; c.a = a; c.tag = tag;
+  save(); renderCard(); rebuildList(); populateTags();
+  showStatus('Card updated ✍️');
+});
+
+/* clear form */
+clearFormBtn.addEventListener('click', ()=> { qInput.value=''; aInput.value=''; tagInput.value=''; showStatus('Form cleared'); });
+
+/* search & filter */
+applyFilterBtn.addEventListener('click', ()=>{
+  const q = searchInput.value.trim().toLowerCase();
+  const tag = tagFilter.value;
+  let filtered = cards.filter(c => (!q || c.q.toLowerCase().includes(q) || c.a.toLowerCase().includes(q)));
+  if(tag) filtered = filtered.filter(c => (c.tag||'') === tag);
+  rebuildList(filtered);
+});
+
+clearFilterBtn.addEventListener('click', ()=>{
+  searchInput.value=''; tagFilter.value=''; rebuildList(); showStatus('Filter cleared');
+});
+
+/* list actions (edit, goto, delete) using delegation */
+cardList.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  const action = btn.dataset.action;
+  if(action === 'del'){
+    const id = btn.dataset.id;
+    const idx = cards.findIndex(x=>x.id===id);
+    if(idx>-1){
+      if(confirm('Delete this card?')){
+        cards.splice(idx,1); save(); renderCard(Math.max(0, idx-1)); rebuildList(); populateTags(); showStatus('Card deleted');
+      }
+    }
+  } else if(action === 'edit'){
+    const id = btn.dataset.id;
+    const idx = cards.findIndex(x=>x.id===id);
+    if(idx>-1){
+      const c = cards[idx];
+      qInput.value = c.q; aInput.value = c.a; tagInput.value = c.tag;
+      currentIndex = idx; renderCard(idx);
+      showStatus('Loaded into form — edit and click Update');
+    }
+  } else if(action === 'goto'){
+    const idx = Number(btn.dataset.idx);
+    currentIndex = idx; renderCard(idx); showStatus('Opened card');
+  }
+});
+
+/* export/import */
+exportBtn.addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(cards, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'aurora_cards_export.json';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  showStatus('Exported JSON');
+});
+
+importBtn.addEventListener('click', ()=>{
+  const inp = document.createElement('input'); inp.type='file'; inp.accept='application/json';
+  inp.onchange = e => {
+    const f = e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try{
+        const imported = JSON.parse(ev.target.result);
+        if(!Array.isArray(imported)) throw new Error('Invalid file');
+        // add ids and normalize
+        imported.forEach(it => {
+          it.id = it.id || genId(); it.known = !!it.known; it.q = it.q||''; it.a = it.a||''; it.tag = it.tag||'';
+        });
+        cards = imported; save(); renderCard(0); rebuildList(); populateTags(); showStatus('Imported JSON successfully');
+      }catch(err){
+        showStatus('Import failed: Invalid JSON', true);
+      }
+    };
+    reader.readAsText(f);
+  };
+  inp.click();
+});
+
+/* keyboard shortcuts */
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowRight') nextBtn.click();
+  if(e.key === 'ArrowLeft') prevBtn.click();
+  if(e.key === 'f') flipBtn.click();
+});
+
+/* small utilities */
+function escapeHtml(s){ return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+/* ---------- Init ---------- */
+rebuildList();
+populateTags();
+renderCard(0);
+updateProgress();
+showStatus('Ready — good luck!');
+
+/* expose for debugging (optional) */
+window._aurora = { cards, renderCard, save };
+</script>
+</body>
+</html>
